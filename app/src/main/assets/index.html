@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카운트다운 알람</title>
+<meta name="claude:search" content="휴대폰용 카운트다운 알람 앱 프로토타입. 현재 시각을 초 단위로 보여 주고, 여러 개의 알람 시간을 등록하고 한 번 또는 요일 반복으로 설정하면, 알람 3분 전(설정 변경 가능)부터 초 단위 카운트다운이 시작되고 1분 전부터 화면이 빨갛게 바뀌어 임박을 강조합니다. 흰 바탕에 큰 검은 숫자, 시그널 레드 강조의 스위스 시간표 스타일 타이머·알람 시계 앱입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6b6b6b,#9b9b9b);--line:light-dark(#e3e3e3,#2a2a2a);--card:light-dark(#f3f3f3,#191919);--red:#e4002b;--num:"Archivo",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-st="idle">
+
+<style>
+header{border-top:6px solid var(--ink)}
+header .wrap{display:flex;align-items:center;gap:8px;padding-top:14px;padding-bottom:10px}
+header h1{font-size:20px;font-weight:900;margin:0;flex:1;letter-spacing:-.02em}
+.ib{width:44px;height:44px;border:0;background:none;border-radius:50%;display:grid;place-items:center}
+.ib:hover{background:var(--card)}
+.ib svg{width:24px;height:24px}
+#snd{font-size:13px;color:var(--mut);border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;min-height:36px}
+</style>
+<header><div class="wrap">
+  <h1>카운트다운 알람</h1>
+  <button id="snd" type="button">소리 켜기</button>
+  <button class="ib" id="open-set" type="button" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div></header>
+
+<style>
+#hero{background:var(--card);transition:background .25s,color .25s}
+#hero .wrap{padding-top:22px;padding-bottom:22px;min-height:42vh;display:flex;flex-direction:column;justify-content:center}
+#h-now{margin:0 0 14px;padding-bottom:12px;border-bottom:2px solid currentColor;display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:700}
+#h-clock{font-family:var(--num);font-weight:800;font-stretch:112%;font-size:clamp(28px,8vw,40px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#h-k{font-size:15px;font-weight:700;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#h-num{font-family:var(--num);font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;font-size:clamp(84px,27vw,168px);line-height:.95;letter-spacing:-.03em;margin:.08em 0 .1em;white-space:nowrap}
+#h-sub{margin:0;font-size:15px;color:var(--mut)}
+#h-bar{height:8px;background:color-mix(in srgb,currentColor 18%,transparent);margin-top:18px;visibility:hidden}
+#h-bar i{display:block;height:100%;background:currentColor;width:100%;transition:width .25s linear}
+#h-btn{display:none;margin-top:18px;min-height:52px;border:0;border-radius:12px;background:#fff;color:var(--red);font-weight:900;font-size:18px;padding:0 28px;align-self:flex-start}
+body[data-st=count] #hero{background:var(--ink);color:var(--bg)}
+body[data-st=count] #h-sub{color:inherit;opacity:.7}
+body[data-st=urgent] #hero,body[data-st=fire] #hero{background:var(--red);color:#fff}
+body[data-st=urgent] #h-sub,body[data-st=fire] #h-sub{color:#fff;opacity:.9}
+body[data-st=count] #h-bar,body[data-st=urgent] #h-bar{visibility:visible}
+body[data-st=urgent] #h-num{animation:pulse 1s ease-out infinite}
+body[data-st=fire] #hero{animation:flash .8s steps(2) infinite}
+body[data-st=fire] #h-btn{display:block}
+body[data-st=urgent] header,body[data-st=fire] header{border-top-color:var(--red)}
+body[data-st=empty] #h-num{font-size:clamp(56px,16vw,96px);color:var(--mut)}
+@keyframes pulse{0%{transform:scale(1.04)}30%{transform:scale(1)}}
+@keyframes flash{50%{background:#9e001e}}
+</style>
+<div id="pwarn" hidden><div class="wrap"><span>화면이 꺼져 있을 때도 울리려면 권한 허용이 필요해요</span><button type="button" id="pwarn-btn">허용하기</button></div></div>
+<section id="hero" aria-live="polite"><div class="wrap">
+  <p id="h-now">현재 시각 <b id="h-clock">--:--:--</b></p>
+  <p id="h-k">다음 알람</p>
+  <div id="h-num">--:--</div>
+  <p id="h-sub"></p>
+  <div id="h-bar"><i id="h-fill"></i></div>
+  <button id="h-btn" type="button">확인</button>
+</div></section>
+
+<style>
+#list-sec .wrap{padding-top:18px;padding-bottom:120px}
+.lh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid var(--ink);padding-bottom:6px}
+.lh h2{margin:0;font-size:17px;font-weight:900}
+.lh span{font-size:13px;color:var(--mut)}
+#list{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.row .main{flex:1;display:flex;align-items:center;gap:14px;border:0;background:none;text-align:start;padding:14px 0;min-height:72px}
+.tm{font-family:var(--num);font-weight:800;font-stretch:112%;font-size:34px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:none;width:4.4ch}
+.tm small{font-size:15px;font-weight:700;color:var(--mut);letter-spacing:0}
+.meta{display:flex;flex-direction:column;min-width:0}
+.meta b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta span{font-size:13px;color:var(--mut)}
+.meta em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.row.off .tm,.row.off b{color:var(--mut)}
+.row.cnt em{color:var(--ink)}
+.row.hot{background:var(--red);color:#fff;margin:0 -16px;padding:0 16px;border-color:var(--red)}
+.row.hot .meta span,.row.hot .tm small,.row.hot em{color:#fff}
+.sw{flex:none;width:52px;height:32px;border-radius:999px;border:0;background:var(--line);position:relative;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s}
+.sw[aria-checked=true]{background:var(--ink)}
+.row.hot .sw[aria-checked=true]{background:#fff3}
+.sw[aria-checked=true]::after{transform:translateX(20px)}
+.empty{color:var(--mut);padding:28px 0;text-align:center}
+.note{font-size:13px;color:var(--mut);margin-top:18px}
+#add{position:fixed;right:max(16px,calc(50% - 264px));bottom:20px;height:60px;padding:0 24px 0 20px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:900;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 20px #e4002b55;z-index:5}
+#add svg{width:22px;height:22px}
+</style>
+<section id="list-sec"><div class="wrap">
+  <div class="lh"><h2>알람 목록</h2><span id="cnt"></span></div>
+  <ul id="list"></ul>
+  <p class="note" id="note-app" hidden>앱을 닫거나 화면이 꺼져 있어도 알람이 울려요. 카운트다운이 시작되면 잠금 화면 위에 카운트다운 화면이 켜지고, 알림창에서도 남은 시간을 볼 수 있어요.</p>
+  <p class="note" id="note-web">처음 열면 예시 알람이 들어 있어요. 예시 알람은 약 3분 20초 뒤에 울리니, 곧 카운트다운과 빨간 임박 화면을 볼 수 있어요. 웹 프로토타입이라 이 화면이 열려 있을 때만 카운트다운과 알람이 동작합니다.</p>
+</div></section>
+<button id="add" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>알람 추가</button>
+
+<style>
+.back{position:fixed;inset:0;background:#0008;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.back[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:8px 16px 24px}
+.sheet h3{font-size:20px;font-weight:900;margin:10px 0 14px;display:flex;justify-content:space-between;align-items:center}
+.fld{display:block;margin-bottom:16px}
+.fld>span{display:block;font-size:13px;font-weight:700;color:var(--mut);margin-bottom:6px}
+.inp{width:100%;min-height:48px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+.inp:focus{border-color:var(--ink);outline:none}
+#f-time{font-family:var(--num);font-weight:800;font-size:30px;min-height:64px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg input,.chips input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-height:44px;display:grid;place-items:center;font-weight:700}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+label,.chips input:focus-visible+label{outline:3px solid var(--red);outline-offset:-3px}
+.chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.chips label{min-height:44px;display:grid;place-items:center;border:2px solid var(--line);border-radius:10px;font-weight:700}
+.chips input:checked+label{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.pre{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pre button,.btn2{min-height:40px;border:1px solid var(--line);background:none;border-radius:999px;padding:0 14px;font-size:14px}
+.acts{display:flex;gap:8px;margin-top:8px}
+.btn{flex:1;min-height:52px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:900;font-size:17px}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn.del{flex:none;background:none;color:var(--red);border:2px solid var(--red);padding:0 18px}
+.err{color:var(--red);font-size:14px;font-weight:700;min-height:1.4em;margin:0 0 6px}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
+.tg small{display:block;color:var(--mut);font-size:13px}
+.tg input{width:24px;height:24px;accent-color:var(--ink);flex:none}
+.ph{font-size:15px;font-weight:900;margin:22px 0 0;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.perm{flex:none;min-height:40px;border-radius:999px;padding:0 14px;font-weight:700;font-size:14px;border:2px solid var(--red);background:var(--red);color:#fff}
+.perm.ok{background:none;border-color:var(--line);color:var(--mut)}
+#pwarn{background:var(--red);color:#fff;font-size:14px;font-weight:700}
+#pwarn .wrap{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:8px}
+#pwarn span{flex:1}
+#pwarn button{flex:none;border:2px solid #fff;background:none;color:#fff;border-radius:999px;min-height:36px;padding:0 12px;font-weight:700}
+</style>
+<div class="back" id="ed-back" hidden><form class="sheet" id="ed" novalidate>
+  <h3><span id="ed-title">알람 추가</span><button class="ib" type="button" data-close aria-label="닫기">✕</button></h3>
+  <label class="fld"><span>시간</span><input class="inp" id="f-time" type="time" step="1" required></label>
+  <label class="fld"><span>이름</span><input class="inp" id="f-label" type="text" maxlength="30" placeholder="예: 라이브 방송 시작"></label>
+  <div class="fld"><span>반복</span>
+    <div class="seg"><input type="radio" name="ftype" id="f-once" value="once" checked><label for="f-once">한 번</label><input type="radio" name="ftype" id="f-rep" value="repeat"><label for="f-rep">반복</label></div>
+  </div>
+  <label class="fld" id="w-date"><span>날짜</span><input class="inp" id="f-date" type="date"></label>
+  <div class="fld" id="w-days" hidden><span>요일</span>
+    <div class="chips" id="chips"></div>
+    <div class="pre"><button type="button" data-pre="0,1,2,3,4,5,6">매일</button><button type="button" data-pre="1,2,3,4,5">평일</button><button type="button" data-pre="0,6">주말</button></div>
+  </div>
+  <p class="err" id="f-err"></p>
+  <div class="acts"><button class="btn del" type="button" id="f-del" hidden>삭제</button><button class="btn ghost" type="button" data-close>취소</button><button class="btn" type="submit">저장</button></div>
+</form></div>
+
+<div class="back" id="set-back" hidden><div class="sheet">
+  <h3>설정<button class="ib" type="button" data-close aria-label="닫기">✕</button></h3>
+  <label class="fld"><span>카운트다운 시작</span>
+    <select class="inp" id="s-lead"><option value="30">알람 30초 전</option><option value="60">1분 전</option><option value="120">2분 전</option><option value="180">3분 전 (기본)</option><option value="300">5분 전</option><option value="600">10분 전</option><option value="900">15분 전</option></select></label>
+  <label class="fld"><span>빨간색 임박 강조 시작</span>
+    <select class="inp" id="s-warn"><option value="10">10초 전</option><option value="30">30초 전</option><option value="60">1분 전 (기본)</option><option value="120">2분 전</option></select></label>
+  <label class="tg"><span>알람음<small>0초가 되면 소리로 알려요</small></span><input type="checkbox" id="s-sound"></label>
+  <label class="tg"><span>카운트다운 시작·임박 알림음<small>카운트다운 시작과 빨간 화면 전환 때 짧게 울려요</small></span><input type="checkbox" id="s-chime"></label>
+  <label class="tg"><span>마지막 10초 틱 소리</span><input type="checkbox" id="s-tick"></label>
+  <label class="tg"><span>진동<small>지원하는 휴대폰에서만 동작해요</small></span><input type="checkbox" id="s-vib"></label>
+  <label class="tg"><span>카운트다운 중 화면 켜짐 유지</span><input type="checkbox" id="s-wake"></label>
+  <div id="app-only" hidden>
+    <label class="tg"><span>화면이 꺼져 있으면 카운트다운 화면 켜기<small>카운트다운이 시작되면 잠금 화면 위에 큰 카운트다운을 띄워요</small></span><input type="checkbox" id="s-wakeScreen"></label>
+    <h4 class="ph">앱 권한</h4>
+    <div id="perms"></div>
+  </div>
+  <div class="pre" style="margin-top:16px"><button type="button" class="btn2" id="s-test">70초 뒤 테스트 알람 추가</button></div>
+  <p class="err" id="s-msg"></p>
+</div></div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;z-index:20;font-size:15px;max-width:calc(100% - 32px)}
+#toast[hidden]{display:none}
+#toast button{border:0;background:none;color:var(--red);font-weight:900;min-height:40px;padding:0 10px}
+</style>
+<div id="toast" hidden><span id="t-msg"></span><button type="button" id="t-undo">되돌리기</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const DOW=['일','월','화','수','목','금','토'],ORDER=[1,2,3,4,5,6,0],KEY='cdalarm.v1',HOLD=60000;
+const NA=window.AndroidAlarm||null;
+let alarms=[],S={lead:180,warn:60,sound:true,chime:true,tick:false,vib:true,wake:true,wakeScreen:true};
+const dismissed=new Set(),cued=new Set();
+let editing=null,lastSec=-1,ac=null,lock=null,undoData=null,toastT=0;
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hms=d=>pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+const pT=t=>{const p=t.split(':').map(Number);return[p[0]||0,p[1]||0,p[2]||0]};
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+function save(){
+  const j=JSON.stringify({alarms:alarms.map(({_t,...a})=>a),S});
+  if(NA){try{NA.sync(j)}catch(e){}return}
+  try{localStorage.setItem(KEY,j)}catch(e){}
+}
+function load(d){
+  let o=null;
+  if(NA){try{const s=NA.getState();o=s?JSON.parse(s):null}catch(e){}}
+  else{try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+  o=o||d;
+  if(o&&o.alarms){alarms=o.alarms;Object.assign(S,o.S||{});return}
+  if(NA){alarms=[];save();return}
+  const n=new Date(),soon=new Date(n.getTime()+200000);
+  alarms=[
+    {id:uid(),label:'예시 · 라이브 방송 시작',time:hms(soon),type:'once',date:ymd(soon),days:[],on:true},
+    {id:uid(),label:'아침 스탠드업',time:'09:30:00',type:'repeat',date:'',days:[1,2,3,4,5],on:true},
+    {id:uid(),label:'점심 약속',time:'12:00:00',type:'repeat',date:'',days:[0,1,2,3,4,5,6],on:true},
+    {id:uid(),label:'주간 리포트 마감',time:'17:00:00',type:'repeat',date:'',days:[5],on:false}
+  ];save();
+}
+
+function next(a,now,hold){
+  if(!a.on)return null;const[h,m,s]=pT(a.time);
+  if(a.type==='once'){const[y,mo,d]=a.date.split('-').map(Number);const t=new Date(y,mo-1,d,h,m,s).getTime();return t>now-hold?t:null}
+  if(!a.days.length)return null;const b=new Date(now);
+  for(let i=-1;i<=8;i++){const d=new Date(b.getFullYear(),b.getMonth(),b.getDate()+i,h,m,s),t=d.getTime();if(a.days.includes(d.getDay())&&t>now-hold)return t}
+  return null;
+}
+function occ(a,now){let t=next(a,now,HOLD);if(t!=null&&t<=now&&dismissed.has(a.id+':'+t))t=a.type==='once'?null:next(a,t+1,0);return t}
+
+function clock(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+pad(m):pad(m))+':'+pad(x)}
+function dur(ms){let m=Math.ceil(ms/60000);const d=Math.floor(m/1440);m%=1440;const h=Math.floor(m/60);m%=60;return[d&&d+'일',h&&h+'시간',m&&m+'분'].filter(Boolean).join(' ')||'1분 미만'}
+function hm(t){const[h,m,s]=pT(t);return{main:pad(h)+':'+pad(m),sec:s?':'+pad(s):''}}
+function leadTxt(){return S.lead<60?S.lead+'초':(S.lead/60)+'분'}
+function sched(a){
+  if(a.type==='once'){
+    const[y,mo,d]=a.date.split('-').map(Number),dt=new Date(y,mo-1,d),t=new Date();t.setHours(0,0,0,0);
+    const diff=Math.round((dt-t)/864e5);
+    return diff===0?'오늘':diff===1?'내일':(mo+'월 '+d+'일 ('+DOW[dt.getDay()]+')');
+  }
+  const k=[...a.days].sort().join();
+  if(k==='0,1,2,3,4,5,6')return'매일';if(k==='1,2,3,4,5')return'평일';if(k==='0,6')return'주말';
+  return ORDER.filter(i=>a.days.includes(i)).map(i=>DOW[i]).join(' ')+' 반복';
+}
+
+/* sound */
+function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(sndUI,()=>{});sndUI()}catch(e){}}
+function sndUI(){$('#snd').hidden=!!NA||!!(ac&&ac.state==='running')}
+function tone(f,d,t0,v){if(!ac||ac.state!=='running')return;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+d+.05)}
+function chime(){if(NA||!S.chime||!ac)return;const t=ac.currentTime;tone(880,.25,t,.2);tone(1320,.4,t+.16,.2)}
+function tick(){if(!S.tick||!ac)return;tone(1500,.05,ac.currentTime,.12)}
+function ring(){if(NA)return;if(S.sound&&ac){const t=ac.currentTime;for(let i=0;i<4;i++)tone(988,.12,t+i*.16,.35)}vib([250,120,250,120,500])}
+function vib(p){if(!NA&&S.vib)try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+
+async function wake(on){
+  if(NA){try{NA.keepOn(!!(on&&S.wake))}catch(e){}return}
+  try{
+    if(on&&S.wake&&!lock&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}
+    else if((!on||!S.wake)&&lock){await lock.release();lock=null}
+  }catch(e){lock=null}
+}
+
+/* loop */
+function loop(){
+  const now=Date.now();let best=null,dirty=false;
+  for(const a of alarms){
+    if(a.on&&a.type==='once'&&next(a,now,HOLD)==null){a.on=false;dirty=true}
+    const t=occ(a,now);a._t=t;if(t==null)continue;
+    const rem=t-now,k=a.id+':'+t;
+    if(rem<=S.lead*1000&&rem>0&&!cued.has('L'+k)){cued.add('L'+k);if(rem>S.lead*1000-3000)chime()}
+    if(rem<=S.warn*1000&&rem>0&&!cued.has('W'+k)){cued.add('W'+k);if(rem>S.warn*1000-3000){chime();vib(80)}}
+    if(rem<=0&&!cued.has('F'+k)){cued.add('F'+k);if(rem>-3000)ring()}
+    if(!best||t<best.t)best={a,t};
+  }
+  if(dirty)save();
+  const sec=Math.floor(now/1000);
+  if(NA&&sec!==lastSec&&sec%2===0)pullDismissed();
+  if(sec!==lastSec)$('#h-clock').textContent=hms(new Date(now));
+  hero(best,now,sec!==lastSec);
+  if(sec!==lastSec){lastSec=sec;list(now)}
+}
+
+function hero(b,now,newSec){
+  let st='empty';
+  if(!b){$('#h-k').textContent='예정된 알람 없음';$('#h-num').textContent='--:--';$('#h-sub').textContent='아래 ‘알람 추가’로 시간을 등록하세요';}
+  else{
+    const rem=b.t-now,a=b.a,lab=a.label||'알람',tm=hm(a.time);
+    st=rem<=0?'fire':rem<=S.warn*1000?'urgent':rem<=S.lead*1000?'count':'idle';
+    if(st==='idle'){
+      $('#h-k').textContent='다음 알람 · '+lab;
+      $('#h-num').textContent=tm.main;
+      $('#h-sub').textContent=sched(a)+' · '+dur(rem)+' 후 · '+leadTxt()+' 전부터 카운트다운';
+    }else if(st==='fire'){
+      $('#h-k').textContent=lab+' · '+tm.main+tm.sec;
+      $('#h-num').textContent='00:00';
+      $('#h-sub').textContent='알람 시간이에요';
+      if(newSec&&Math.floor(now/1000)%2===0&&-rem>2500)ring();
+    }else{
+      $('#h-k').textContent=lab+' · '+tm.main+tm.sec;
+      $('#h-num').textContent=clock(rem);
+      $('#h-sub').textContent=st==='urgent'?'곧 울려요':'카운트다운 중';
+      $('#h-fill').style.width=Math.min(100,rem/(S.lead*1000)*100)+'%';
+      if(newSec&&rem<=10000)tick();
+    }
+    $('#h-btn').dataset.k=a.id+':'+b.t;
+  }
+  if(document.body.dataset.st!==st){document.body.dataset.st=st;wake(st==='count'||st==='urgent'||st==='fire')}
+}
+
+function list(now){
+  const on=alarms.filter(a=>a.on&&a._t!=null).sort((x,y)=>x._t-y._t),off=alarms.filter(a=>!(a.on&&a._t!=null));
+  const all=[...on,...off];
+  $('#cnt').textContent='켜짐 '+on.length+' / 전체 '+alarms.length;
+  if(!all.length){$('#list').innerHTML='<li class="empty">등록된 알람이 없어요</li>';return}
+  $('#list').innerHTML=all.map(a=>{
+    const t=hm(a.time),live=a.on&&a._t!=null;let cls='row',st='꺼짐';
+    if(live){const rem=a._t-now;
+      if(rem<=0){cls+=' hot';st='<em>지금 울리는 중</em>'}
+      else if(rem<=S.warn*1000){cls+=' hot cnt';st='<em>'+clock(rem)+' 남음</em>'}
+      else if(rem<=S.lead*1000){cls+=' cnt';st='<em>'+clock(rem)+' 남음</em>'}
+      else st=dur(rem)+' 후'}
+    else cls+=' off';
+    return '<li class="'+cls+'" data-id="'+esc(a.id)+'"><button type="button" class="main" data-edit><span class="tm">'+t.main+(t.sec?'<small>'+t.sec+'</small>':'')+'</span><span class="meta"><b>'+esc(a.label||'알람')+'</b><span>'+esc(sched(a))+' · '+st+'</span></span></button><button type="button" class="sw" role="switch" aria-checked="'+!!a.on+'" aria-label="'+esc(a.label||'알람')+' 켜기/끄기" data-tog></button></li>';
+  }).join('');
+}
+
+/* editor */
+$('#chips').innerHTML=ORDER.map(i=>'<input type="checkbox" id="d'+i+'" value="'+i+'"><label for="d'+i+'">'+DOW[i]+'</label>').join('');
+function typeUI(){const r=$('#f-rep').checked;$('#w-days').hidden=!r;$('#w-date').hidden=r}
+function openEd(a){
+  editing=a?a.id:null;$('#f-err').textContent='';
+  const n=new Date(Date.now()+5*60000);n.setSeconds(0);
+  const v=a||{label:'',time:pad(n.getHours())+':'+pad(n.getMinutes())+':00',type:'once',date:ymd(n),days:[1,2,3,4,5]};
+  $('#ed-title').textContent=a?'알람 편집':'알람 추가';
+  $('#f-time').value=v.time;$('#f-label').value=v.label;
+  $(v.type==='repeat'?'#f-rep':'#f-once').checked=true;
+  $('#f-date').value=v.date||ymd(new Date());
+  ORDER.forEach(i=>$('#d'+i).checked=(v.days.length?v.days:[1,2,3,4,5]).includes(i));
+  $('#f-del').hidden=!a;typeUI();
+  $('#ed-back').hidden=false;setTimeout(()=>$('#f-time').focus(),50);
+}
+function close(){$('#ed-back').hidden=true;$('#set-back').hidden=true}
+$('#ed').addEventListener('submit',e=>{
+  e.preventDefault();
+  let time=$('#f-time').value;if(!time){$('#f-err').textContent='시간을 입력하세요';return}
+  if(time.length===5)time+=':00';
+  const type=$('#f-rep').checked?'repeat':'once',days=ORDER.filter(i=>$('#d'+i).checked),date=$('#f-date').value;
+  if(type==='repeat'&&!days.length){$('#f-err').textContent='반복할 요일을 하나 이상 고르세요';return}
+  if(type==='once'){
+    if(!date){$('#f-err').textContent='날짜를 고르세요';return}
+    const[y,mo,d]=date.split('-').map(Number),[h,m,s]=pT(time);
+    if(new Date(y,mo-1,d,h,m,s).getTime()<=Date.now()){$('#f-err').textContent='이미 지난 시간이에요';return}
+  }
+  const o={label:$('#f-label').value.trim(),time,type,date:type==='once'?date:'',days:type==='repeat'?days:[],on:true};
+  if(editing)Object.assign(alarms.find(a=>a.id===editing),o);else alarms.push({id:uid(),...o});
+  save();close();lastSec=-1;loop();
+});
+$('#f-once').addEventListener('change',typeUI);$('#f-rep').addEventListener('change',typeUI);
+document.querySelectorAll('[data-pre]').forEach(b=>b.addEventListener('click',()=>{const p=b.dataset.pre.split(',').map(Number);ORDER.forEach(i=>$('#d'+i).checked=p.includes(i))}));
+$('#f-del').addEventListener('click',()=>{const i=alarms.findIndex(a=>a.id===editing);if(i<0)return;undoData={a:alarms[i],i};alarms.splice(i,1);save();close();toast('알람을 삭제했어요');lastSec=-1;loop()});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+document.querySelectorAll('.back').forEach(b=>b.addEventListener('click',e=>{if(e.target===b)close()}));
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+function toast(m){$('#t-msg').textContent=m;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;undoData=null},5000)}
+$('#t-undo').addEventListener('click',()=>{if(undoData){alarms.splice(undoData.i,0,undoData.a);undoData=null;save();lastSec=-1;loop()}$('#toast').hidden=true});
+
+$('#list').addEventListener('click',e=>{
+  const li=e.target.closest('.row');if(!li)return;const a=alarms.find(x=>x.id===li.dataset.id);if(!a)return;
+  if(e.target.closest('[data-tog]')){
+    if(!a.on&&a.type==='once'){const[y,mo,d]=a.date.split('-').map(Number),[h,m,s]=pT(a.time);if(new Date(y,mo-1,d,h,m,s).getTime()<=Date.now()){openEd(a);$('#f-err').textContent='지난 알람이에요. 날짜나 시간을 바꿔 주세요';return}}
+    a.on=!a.on;save();lastSec=-1;loop();
+  }else if(e.target.closest('[data-edit]'))openEd(a);
+});
+$('#add').addEventListener('click',()=>openEd(null));
+$('#h-btn').addEventListener('click',()=>{const k=$('#h-btn').dataset.k;if(!k)return;dismissed.add(k);if(NA)try{NA.dismiss(k)}catch(e){}const a=alarms.find(x=>k.startsWith(x.id+':'));if(a&&a.type==='once'){a.on=false;save()}try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}lastSec=-1;loop()});
+
+/* settings */
+const SF={lead:'#s-lead',warn:'#s-warn'},SB={sound:'#s-sound',chime:'#s-chime',tick:'#s-tick',vib:'#s-vib',wake:'#s-wake',wakeScreen:'#s-wakeScreen'};
+
+/* native app bridge */
+const PERMS=[['notif','알림','카운트다운·알람을 알림으로 보여 줘요'],['exact','정확한 알람','정해진 초에 정확히 울려요'],['full','전체 화면 알림','잠금 화면에서 화면을 켜고 띄워요'],['battery','배터리 최적화 제외','절전 상태에서도 안정적으로 동작해요']];
+function pullDismissed(){try{JSON.parse(NA.getDismissed()||'[]').forEach(k=>dismissed.add(k))}catch(e){}}
+function permUI(){
+  if(!NA)return;let p={};try{p=JSON.parse(NA.perms())}catch(e){}
+  $('#perms').innerHTML=PERMS.map(([k,n,d])=>'<div class="tg"><span>'+n+'<small>'+d+'</small></span><button type="button" class="perm'+(p[k]?' ok':'')+'" data-perm="'+k+'">'+(p[k]?'허용됨':'허용하기')+'</button></div>').join('');
+  const miss=PERMS.slice(0,3).find(([k])=>p[k]===false);
+  $('#pwarn').hidden=!miss;$('#pwarn-btn').dataset.perm=miss?miss[0]:'';
+}
+function openPerm(k){if(NA&&k)try{NA.openPerm(k)}catch(e){}}
+$('#perms').addEventListener('click',e=>{const b=e.target.closest('[data-perm]');if(b)openPerm(b.dataset.perm)});
+$('#pwarn-btn').addEventListener('click',e=>openPerm(e.currentTarget.dataset.perm));
+window.__native=()=>{
+  if(!NA)return;pullDismissed();
+  try{const s=NA.getState();if(s){const o=JSON.parse(s);if(o.alarms)alarms=o.alarms;Object.assign(S,o.S||{})}}catch(e){}
+  permUI();lastSec=-1;loop();
+};
+window.__back=()=>{if(!$('#ed-back').hidden||!$('#set-back').hidden){close();return true}return false};
+if(NA){$('#app-only').hidden=false;$('#note-app').hidden=false;$('#note-web').hidden=true}
+function setUI(){for(const k in SF)$(SF[k]).value=String(S[k]);for(const k in SB)$(SB[k]).checked=!!S[k];$('#s-msg').textContent=''}
+for(const k in SF)$(SF[k]).addEventListener('change',e=>{S[k]=+e.target.value;if(S.warn>S.lead){S.warn=S.lead;$('#s-msg').textContent='임박 강조는 카운트다운 시작보다 늦어야 해서 함께 맞췄어요';$('#s-warn').value=String(S.warn)}save();lastSec=-1;loop()});
+for(const k in SB)$(SB[k]).addEventListener('change',e=>{S[k]=e.target.checked;save();if(k==='wake')wake(/count|urgent|fire/.test(document.body.dataset.st))});
+$('#open-set').addEventListener('click',()=>{setUI();permUI();$('#set-back').hidden=false});
+$('#s-test').addEventListener('click',()=>{const d=new Date(Date.now()+70000);alarms.push({id:uid(),label:'테스트 알람',time:hms(d),type:'once',date:ymd(d),days:[],on:true});save();close();lastSec=-1;loop()});
+
+$('#snd').addEventListener('click',unlock);
+addEventListener('pointerdown',unlock,{capture:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastSec=-1;wake(/count|urgent|fire/.test(document.body.dataset.st))}});
+
+function start(d){load(d||{});sndUI();if(NA){pullDismissed();permUI()}window.claude?.hot?.snapshot?.(()=>({alarms:alarms.map(({_t,...a})=>a),S}));loop();setInterval(loop,200)}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
