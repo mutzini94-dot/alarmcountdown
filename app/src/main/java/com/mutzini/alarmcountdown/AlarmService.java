@@ -164,6 +164,19 @@ public class AlarmService extends Service {
 
         if (rem <= 0) {
             fl.hidePill();
+            // "turn off automatically at alarm time": stop, dismiss and close our screens
+            long ringFor = s.autoOff < 0 ? AlarmCore.HOLD : Math.max(1500L, s.autoOff * 1000L);
+            if (s.autoOff >= 0 && now >= e.t + ringFor) {
+                AlarmCore.addDismissed(this, e.key);
+                AlarmCore.turnOffOnce(this, AlarmCore.keyId(e.key));
+                stopRinging();
+                fl.hideAll();
+                MainActivity.closeIfOpen();
+                AlarmActivity.closeIfOpen();
+                AlarmCore.scheduleAll(this, false);
+                h.post(tick);
+                return;
+            }
             if (!e.key.equals(ringKey)) {
                 ringKey = e.key;
                 startRinging(s);
@@ -185,7 +198,7 @@ public class AlarmService extends Service {
                 fl.hideCard();
             }
             nm.notify(NID, countNotif(e, true, true));
-            long end = e.t + AlarmCore.HOLD - now + 200;
+            long end = e.t + ringFor - now + 50;
             h.postDelayed(tick, Math.max(300, Math.min(1000, end)));
             return;
         }

@@ -24,6 +24,13 @@ public class AlarmActivity extends Activity {
     private static final int RED = 0xFFE4002B, DARK_RED = 0xFF9E001E, INK = 0xFF111111;
 
     static volatile boolean visible;
+    private static java.lang.ref.WeakReference<AlarmActivity> current = new java.lang.ref.WeakReference<>(null);
+
+    /** Closes this screen if it is open (used when the alarm turns itself off). */
+    static void closeIfOpen() {
+        AlarmActivity a = current.get();
+        if (a != null && !a.isFinishing()) a.runOnUiThread(a::finishAndRemoveTask);
+    }
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout root;
     private TextView tvNow, tvLabel, tvNum, tvSub;
@@ -42,6 +49,7 @@ public class AlarmActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        current = new java.lang.ref.WeakReference<>(this);
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);

@@ -25,12 +25,20 @@ import org.json.JSONObject;
 /** Hosts the countdown UI (assets/index.html) and bridges it to native alarms. */
 public class MainActivity extends Activity {
     static volatile boolean visible;
+    private static java.lang.ref.WeakReference<MainActivity> current = new java.lang.ref.WeakReference<>(null);
+
+    /** Closes this screen if it is open (used when the alarm turns itself off). */
+    static void closeIfOpen() {
+        MainActivity a = current.get();
+        if (a != null && !a.isFinishing()) a.runOnUiThread(a::finishAndRemoveTask);
+    }
     private WebView web;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        current = new java.lang.ref.WeakReference<>(this);
         AlarmService.createChannels(this);
 
         web = new WebView(this);

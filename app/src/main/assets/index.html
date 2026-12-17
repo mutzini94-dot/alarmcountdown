@@ -164,6 +164,9 @@ body[data-st=empty] #h-num{font-size:clamp(56px,16vw,96px);color:var(--mut)}
     <select class="inp" id="s-lead"><option value="30">알람 30초 전</option><option value="60">1분 전</option><option value="120">2분 전</option><option value="180">3분 전 (기본)</option><option value="300">5분 전</option><option value="600">10분 전</option><option value="900">15분 전</option></select></label>
   <label class="fld"><span>빨간색 임박 강조 시작</span>
     <select class="inp" id="s-warn"><option value="10">10초 전</option><option value="30">30초 전</option><option value="60">1분 전 (기본)</option><option value="120">2분 전</option></select></label>
+  <label class="fld"><span>알람 시간이 되면 자동으로 끄기</span>
+    <select class="inp" id="s-autoOff"><option value="-1">끄지 않음 (1분 동안 울림)</option><option value="0">바로 끄기 (짧게 알리고 닫기)</option><option value="5">5초 울린 뒤 끄기</option><option value="10">10초 울린 뒤 끄기</option><option value="30">30초 울린 뒤 끄기</option></select></label>
+  <p class="note" style="margin:-8px 0 8px">자동으로 끄면 알람 팝업과 앱 화면도 함께 닫혀요.</p>
   <label class="tg"><span>알람음<small>0초가 되면 소리로 알려요</small></span><input type="checkbox" id="s-sound"></label>
   <label class="tg"><span>카운트다운 시작·임박 알림음<small>카운트다운 시작과 빨간 화면 전환 때 짧게 울려요</small></span><input type="checkbox" id="s-chime"></label>
   <label class="tg"><span>마지막 10초 틱 소리</span><input type="checkbox" id="s-tick"></label>
@@ -191,7 +194,7 @@ body[data-st=empty] #h-num{font-size:clamp(56px,16vw,96px);color:var(--mut)}
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
 const DOW=['일','월','화','수','목','금','토'],ORDER=[1,2,3,4,5,6,0],KEY='cdalarm.v1',HOLD=60000;
 const NA=window.AndroidAlarm||null;
-let alarms=[],S={lead:180,warn:60,sound:true,chime:true,tick:false,vib:true,wake:true,wakeScreen:true,floatWin:true};
+let alarms=[],S={lead:180,warn:60,sound:true,chime:true,tick:false,vib:true,wake:true,wakeScreen:true,floatWin:true,autoOff:-1};
 const dismissed=new Set(),cued=new Set();
 let editing=null,lastSec=-1,ac=null,lock=null,undoData=null,toastT=0;
 
@@ -273,6 +276,7 @@ function loop(){
     if(rem<=S.lead*1000&&rem>0&&!cued.has('L'+k)){cued.add('L'+k);if(rem>S.lead*1000-3000)chime()}
     if(rem<=S.warn*1000&&rem>0&&!cued.has('W'+k)){cued.add('W'+k);if(rem>S.warn*1000-3000){chime();vib(80)}}
     if(rem<=0&&!cued.has('F'+k)){cued.add('F'+k);if(rem>-3000)ring()}
+    if(!NA&&rem<=0&&S.autoOff>=0&&-rem>=Math.max(1500,S.autoOff*1000)&&!dismissed.has(k)){dismissed.add(k);if(a.type==='once'){a.on=false;dirty=true}continue}
     if(!best||t<best.t)best={a,t};
   }
   if(dirty)save();
@@ -379,7 +383,7 @@ $('#add').addEventListener('click',()=>openEd(null));
 $('#h-btn').addEventListener('click',()=>{const k=$('#h-btn').dataset.k;if(!k)return;dismissed.add(k);if(NA)try{NA.dismiss(k)}catch(e){}const a=alarms.find(x=>k.startsWith(x.id+':'));if(a&&a.type==='once'){a.on=false;save()}try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}lastSec=-1;loop()});
 
 /* settings */
-const SF={lead:'#s-lead',warn:'#s-warn'},SB={sound:'#s-sound',chime:'#s-chime',tick:'#s-tick',vib:'#s-vib',wake:'#s-wake',wakeScreen:'#s-wakeScreen',floatWin:'#s-floatWin'};
+const SF={lead:'#s-lead',warn:'#s-warn',autoOff:'#s-autoOff'},SB={sound:'#s-sound',chime:'#s-chime',tick:'#s-tick',vib:'#s-vib',wake:'#s-wake',wakeScreen:'#s-wakeScreen',floatWin:'#s-floatWin'};
 
 /* native app bridge */
 const PERMS=[['notif','알림','카운트다운·알람을 알림으로 보여 줘요'],['exact','정확한 알람','정해진 초에 정확히 울려요'],['full','전체 화면 알림','잠금 화면에서 화면을 켜고 띄워요'],['overlay','다른 앱 위에 표시','다른 앱 위에 카운트다운 창과 알람 팝업을 띄워요'],['battery','배터리 최적화 제외','절전 상태에서도 안정적으로 동작해요']];

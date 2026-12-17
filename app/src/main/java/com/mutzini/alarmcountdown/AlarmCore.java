@@ -36,6 +36,7 @@ public final class AlarmCore {
     static final class Settings {
         int lead = 180, warn = 60;
         boolean sound = true, chime = true, vib = true, wakeScreen = true, floatWin = true;
+        int autoOff = -1;  // seconds after alarm time to turn it off and close; -1 = ring for HOLD
     }
 
     static final class Entry {
@@ -105,6 +106,7 @@ public final class AlarmCore {
         s.vib = o.optBoolean("vib", true);
         s.wakeScreen = o.optBoolean("wakeScreen", true);
         s.floatWin = o.optBoolean("floatWin", true);
+        s.autoOff = o.optInt("autoOff", -1);
         return s;
     }
 
