@@ -24,6 +24,7 @@ import org.json.JSONObject;
 
 /** Hosts the countdown UI (assets/index.html) and bridges it to native alarms. */
 public class MainActivity extends Activity {
+    static volatile boolean visible;
     private WebView web;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -54,8 +55,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         AlarmCore.scheduleAll(this, true);
         web.evaluateJavascript("window.__native&&window.__native()", null);
+    }
+
+    @Override
+    protected void onPause() {
+        visible = false;
+        // show the floating countdown again now that the person leaves the app
+        if (AlarmCore.nearest(this, System.currentTimeMillis()) != null) AlarmService.refresh(this);
+        super.onPause();
     }
 
     @Override
@@ -149,6 +159,7 @@ public class MainActivity extends Activity {
                 o.put("exact", AlarmCore.canExact(MainActivity.this));
                 o.put("full", fullOk());
                 o.put("battery", batteryOk());
+                o.put("overlay", Floater.allowed(MainActivity.this));
             } catch (JSONException ignored) {
             }
             return o.toString();
@@ -178,6 +189,9 @@ public class MainActivity extends Activity {
                         if (Build.VERSION.SDK_INT >= 34) {
                             open(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg));
                         }
+                        break;
+                    case "overlay":
+                        open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg));
                         break;
                     case "battery":
                         open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg));

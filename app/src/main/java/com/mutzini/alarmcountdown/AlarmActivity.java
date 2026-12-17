@@ -23,6 +23,7 @@ import java.util.Locale;
 public class AlarmActivity extends Activity {
     private static final int RED = 0xFFE4002B, DARK_RED = 0xFF9E001E, INK = 0xFF111111;
 
+    static volatile boolean visible;
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout root;
     private TextView tvNow, tvLabel, tvNum, tvSub;
@@ -191,6 +192,7 @@ public class AlarmActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         h.removeCallbacks(loop);
         h.post(loop);
     }
@@ -198,6 +200,8 @@ public class AlarmActivity extends Activity {
     @Override
     protected void onPause() {
         h.removeCallbacks(loop);
+        visible = false;
+        if (AlarmCore.nearest(this, System.currentTimeMillis()) != null) AlarmService.refresh(this);
         super.onPause();
     }
 

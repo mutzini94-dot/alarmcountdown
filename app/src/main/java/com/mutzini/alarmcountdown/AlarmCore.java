@@ -35,7 +35,7 @@ public final class AlarmCore {
 
     static final class Settings {
         int lead = 180, warn = 60;
-        boolean sound = true, chime = true, vib = true, wakeScreen = true;
+        boolean sound = true, chime = true, vib = true, wakeScreen = true, floatWin = true;
     }
 
     static final class Entry {
@@ -104,6 +104,7 @@ public final class AlarmCore {
         s.chime = o.optBoolean("chime", true);
         s.vib = o.optBoolean("vib", true);
         s.wakeScreen = o.optBoolean("wakeScreen", true);
+        s.floatWin = o.optBoolean("floatWin", true);
         return s;
     }
 

@@ -170,6 +170,7 @@ body[data-st=empty] #h-num{font-size:clamp(56px,16vw,96px);color:var(--mut)}
   <label class="tg"><span>진동<small>지원하는 휴대폰에서만 동작해요</small></span><input type="checkbox" id="s-vib"></label>
   <label class="tg"><span>카운트다운 중 화면 켜짐 유지</span><input type="checkbox" id="s-wake"></label>
   <div id="app-only" hidden>
+    <label class="tg"><span>다른 앱 위에 카운트다운 창 띄우기<small>다른 앱을 쓰는 중에도 작은 창으로 남은 시간을 보여 주고, 0초에는 알람 팝업을 띄워요</small></span><input type="checkbox" id="s-floatWin"></label>
     <label class="tg"><span>화면이 꺼져 있으면 카운트다운 화면 켜기<small>카운트다운이 시작되면 잠금 화면 위에 큰 카운트다운을 띄워요</small></span><input type="checkbox" id="s-wakeScreen"></label>
     <h4 class="ph">앱 권한</h4>
     <div id="perms"></div>
@@ -190,7 +191,7 @@ body[data-st=empty] #h-num{font-size:clamp(56px,16vw,96px);color:var(--mut)}
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
 const DOW=['일','월','화','수','목','금','토'],ORDER=[1,2,3,4,5,6,0],KEY='cdalarm.v1',HOLD=60000;
 const NA=window.AndroidAlarm||null;
-let alarms=[],S={lead:180,warn:60,sound:true,chime:true,tick:false,vib:true,wake:true,wakeScreen:true};
+let alarms=[],S={lead:180,warn:60,sound:true,chime:true,tick:false,vib:true,wake:true,wakeScreen:true,floatWin:true};
 const dismissed=new Set(),cued=new Set();
 let editing=null,lastSec=-1,ac=null,lock=null,undoData=null,toastT=0;
 
@@ -378,15 +379,15 @@ $('#add').addEventListener('click',()=>openEd(null));
 $('#h-btn').addEventListener('click',()=>{const k=$('#h-btn').dataset.k;if(!k)return;dismissed.add(k);if(NA)try{NA.dismiss(k)}catch(e){}const a=alarms.find(x=>k.startsWith(x.id+':'));if(a&&a.type==='once'){a.on=false;save()}try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}lastSec=-1;loop()});
 
 /* settings */
-const SF={lead:'#s-lead',warn:'#s-warn'},SB={sound:'#s-sound',chime:'#s-chime',tick:'#s-tick',vib:'#s-vib',wake:'#s-wake',wakeScreen:'#s-wakeScreen'};
+const SF={lead:'#s-lead',warn:'#s-warn'},SB={sound:'#s-sound',chime:'#s-chime',tick:'#s-tick',vib:'#s-vib',wake:'#s-wake',wakeScreen:'#s-wakeScreen',floatWin:'#s-floatWin'};
 
 /* native app bridge */
-const PERMS=[['notif','알림','카운트다운·알람을 알림으로 보여 줘요'],['exact','정확한 알람','정해진 초에 정확히 울려요'],['full','전체 화면 알림','잠금 화면에서 화면을 켜고 띄워요'],['battery','배터리 최적화 제외','절전 상태에서도 안정적으로 동작해요']];
+const PERMS=[['notif','알림','카운트다운·알람을 알림으로 보여 줘요'],['exact','정확한 알람','정해진 초에 정확히 울려요'],['full','전체 화면 알림','잠금 화면에서 화면을 켜고 띄워요'],['overlay','다른 앱 위에 표시','다른 앱 위에 카운트다운 창과 알람 팝업을 띄워요'],['battery','배터리 최적화 제외','절전 상태에서도 안정적으로 동작해요']];
 function pullDismissed(){try{JSON.parse(NA.getDismissed()||'[]').forEach(k=>dismissed.add(k))}catch(e){}}
 function permUI(){
   if(!NA)return;let p={};try{p=JSON.parse(NA.perms())}catch(e){}
   $('#perms').innerHTML=PERMS.map(([k,n,d])=>'<div class="tg"><span>'+n+'<small>'+d+'</small></span><button type="button" class="perm'+(p[k]?' ok':'')+'" data-perm="'+k+'">'+(p[k]?'허용됨':'허용하기')+'</button></div>').join('');
-  const miss=PERMS.slice(0,3).find(([k])=>p[k]===false);
+  const miss=PERMS.filter(([k])=>k!=='battery'&&(k!=='overlay'||S.floatWin)).find(([k])=>p[k]===false);
   $('#pwarn').hidden=!miss;$('#pwarn-btn').dataset.perm=miss?miss[0]:'';
 }
 function openPerm(k){if(NA&&k)try{NA.openPerm(k)}catch(e){}}

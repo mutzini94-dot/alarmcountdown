@@ -1,5 +1,6 @@
 package com.mutzini.alarmcountdown;
 
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -53,7 +54,8 @@ public class AlarmService extends Service {
     private MediaPlayer mp;
     private Vibrator vib;
     private PowerManager.WakeLock wl;
-    private String ringKey;
+    private String ringKey, cardClosedKey;
+    private Floater fl;
     private boolean fg;
 
     // ---------- entry points ----------
@@ -80,6 +82,7 @@ public class AlarmService extends Service {
     public void onCreate() {
         super.onCreate();
         vib = getSystemService(Vibrator.class);
+        fl = new Floater(this);
         createChannels(this);
     }
 
@@ -106,6 +109,7 @@ public class AlarmService extends Service {
     @Override
     public void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        fl.hideAll();
         stopRinging();
         releaseWake();
         super.onDestroy();
@@ -121,6 +125,15 @@ public class AlarmService extends Service {
 
     // ---------- main loop ----------
 
+    /** True when the person is using the phone (screen on, unlocked) and our own screens are not in front. */
+    private boolean overlayUsable(AlarmCore.Settings s) {
+        if (!s.floatWin || !Floater.allowed(this)) return false;
+        if (MainActivity.visible || AlarmActivity.visible) return false;
+        PowerManager pm = getSystemService(PowerManager.class);
+        KeyguardManager km = getSystemService(KeyguardManager.class);
+        return pm.isInteractive() && !km.isKeyguardLocked();
+    }
+
     private void refresh() {
         h.removeCallbacks(tick);
         long now = System.currentTimeMillis();
@@ -135,6 +148,7 @@ public class AlarmService extends Service {
 
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (e == null) {
+            fl.hideAll();
             nm.cancel(NID_WAKE);
             stopForeground(STOP_FOREGROUND_REMOVE);
             fg = false;
@@ -145,23 +159,46 @@ public class AlarmService extends Service {
 
         holdWake();
         AlarmCore.Settings s = AlarmCore.settings(this);
+        boolean overlay = overlayUsable(s);
         long rem = e.t - now;
 
         if (rem <= 0) {
+            fl.hidePill();
             if (!e.key.equals(ringKey)) {
                 ringKey = e.key;
                 startRinging(s);
                 nm.notify(NID_RING, ringNotif(e));
             }
+            if (overlay && !e.key.equals(cardClosedKey)) {
+                final String key = e.key;
+                fl.showCard(e,
+                        () -> startService(dismissIntent(this, key)),
+                        () -> {
+                            cardClosedKey = key;
+                            try {
+                                startActivity(new Intent(this, MainActivity.class)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                            } catch (Exception ignored) {
+                            }
+                        });
+            } else {
+                fl.hideCard();
+            }
             nm.notify(NID, countNotif(e, true, true));
-            h.postDelayed(tick, Math.max(500, e.t + AlarmCore.HOLD - now + 200));
+            long end = e.t + AlarmCore.HOLD - now + 200;
+            h.postDelayed(tick, Math.max(300, Math.min(1000, end)));
             return;
         }
 
+        fl.hideCard();
         boolean urgent = rem <= s.warn * 1000L;
+        if (overlay) fl.showPill(e, rem, s.lead * 1000L, urgent);
+        else fl.hidePill();
+        boolean pill = fl.pillShown();
+
         if (cuedLead.add(e.key)) {
             if (s.chime && !urgent) beep();
-            if (s.wakeScreen) {
+            if (s.wakeScreen && !pill) {
                 nm.notify(NID_WAKE, wakeNotif(e));
                 h.postDelayed(() -> nm.cancel(NID_WAKE), 6000);
             }
@@ -169,14 +206,14 @@ public class AlarmService extends Service {
         if (urgent && cuedWarn.add(e.key)) {
             if (s.chime) beep();
             if (s.vib) buzz(200);
-            // red banner that drops down over whatever app is open
-            nm.notify(NID_WAKE, urgentBanner(e));
+            // red banner that drops down over whatever app is open (the red window does that job when shown)
+            if (!pill) nm.notify(NID_WAKE, urgentBanner(e));
         }
         nm.notify(NID, countNotif(e, urgent, false));
 
-        // under a minute: update every second so the status-bar number counts down
+        // every second while a number is on screen (status bar under a minute, or the floating window)
         long next;
-        if (urgent) {
+        if (urgent || pill || s.floatWin) {
             long frac = rem % 1000;
             next = (frac == 0 ? 1000 : frac) + 20;
         } else {
@@ -370,6 +407,7 @@ public class AlarmService extends Service {
 
     private void stopRinging() {
         ringKey = null;
+        if (fl != null) fl.hideCard();
         stopSound();
         if (vib != null) vib.cancel();
         getSystemService(NotificationManager.class).cancel(NID_RING);
