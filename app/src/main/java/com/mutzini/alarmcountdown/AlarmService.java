@@ -8,7 +8,13 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
+import android.os.Bundle;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -163,11 +169,20 @@ public class AlarmService extends Service {
         if (urgent && cuedWarn.add(e.key)) {
             if (s.chime) beep();
             if (s.vib) buzz(200);
+            // red banner that drops down over whatever app is open
+            nm.notify(NID_WAKE, urgentBanner(e));
         }
         nm.notify(NID, countNotif(e, urgent, false));
 
-        long next = urgent ? rem : rem - s.warn * 1000L;
-        h.postDelayed(tick, Math.max(200, next + 50));
+        // under a minute: update every second so the status-bar number counts down
+        long next;
+        if (urgent) {
+            long frac = rem % 1000;
+            next = (frac == 0 ? 1000 : frac) + 20;
+        } else {
+            next = rem - s.warn * 1000L + 50;
+        }
+        h.postDelayed(tick, Math.max(200, next));
     }
 
     // ---------- notifications ----------
@@ -226,19 +241,63 @@ public class AlarmService extends Service {
     }
 
     private Notification countNotif(AlarmCore.Entry e, boolean urgent, boolean ringing) {
+        boolean live = urgent && !ringing;
+        // Android 16+ shows "Live Update" notifications as a chip with the timer in the status bar,
+        // but only when the notification is not colorized.
+        boolean promote = live && Build.VERSION.SDK_INT >= 36;
         Notification.Builder b = base(CH_COUNT)
                 .setContentTitle(label(e.a) + " · " + clock(e.t))
                 .setContentText(ringing ? "알람 시간이에요" : urgent ? "곧 울려요" : "카운트다운 중")
                 .setOngoing(true)
                 .setCategory(ringing ? Notification.CATEGORY_ALARM : Notification.CATEGORY_REMINDER)
                 .setColor(urgent || ringing ? RED : INK)
-                .setColorized(true)
+                .setColorized(!promote)
                 .setContentIntent(screenPi())
                 .addAction(dismissAction(e, ringing));
         if (!ringing) {
             b.setWhen(e.t).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
         }
+        if (live) {
+            // remaining seconds drawn as the status-bar icon, on every Android version
+            long sec = Math.max(1, (e.t - System.currentTimeMillis() + 999) / 1000);
+            b.setSmallIcon(secondsIcon(sec));
+        }
+        if (promote) {
+            Bundle x = new Bundle();
+            x.putBoolean("android.requestPromotedOngoing", true);
+            b.addExtras(x);
+        }
         return b.build();
+    }
+
+    private Notification urgentBanner(AlarmCore.Entry e) {
+        return base(CH_WAKE)
+                .setContentTitle(label(e.a) + " · 1분 이내")
+                .setContentText(clock(e.t) + "에 울려요")
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setColor(RED)
+                .setWhen(e.t).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+                .setContentIntent(screenPi())
+                .setAutoCancel(true)
+                .setTimeoutAfter(8000)
+                .build();
+    }
+
+    /** White digits on transparent: the status bar tints it like any other notification icon. */
+    private static Icon secondsIcon(long sec) {
+        Bitmap bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.WHITE);
+        p.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        p.setTextAlign(Paint.Align.CENTER);
+        String t = String.valueOf(sec);
+        p.setTextSize(t.length() >= 2 ? 76 : 88);
+        p.setTextScaleX(t.length() >= 2 ? 0.92f : 1f);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        float y = 48 - (fm.ascent + fm.descent) / 2;
+        c.drawText(t, 48, y, p);
+        return Icon.createWithBitmap(bmp);
     }
 
     private Notification wakeNotif(AlarmCore.Entry e) {
